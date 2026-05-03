@@ -1,8 +1,8 @@
 // Sync extension — pinned constants. Tune here, not inline.
 
 const SYNC_CONFIG = {
-  // Updated after Phase 1 deploy. Use ws://localhost:8080 for local dev.
-  WS_URL: "ws://localhost:8080",
+  // Railway deploy. Use ws://localhost:8080 for local dev.
+  WS_URL: "wss://sync-relay-production-d6f7.up.railway.app",
 
   // Single hardcoded room — both clients join this one.
   ROOM: "bunny-and-her",

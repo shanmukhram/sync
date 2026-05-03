@@ -48,7 +48,7 @@ async function main() {
   bMsgs.length = 0;
   const payload = { type: "play", currentTime: 12.5, paused: false, sender: "a", ts: Date.now() };
   a.send(JSON.stringify(payload));
-  await sleep(100);
+  await sleep(500);
 
   assert(bMsgs.some((m) => m.type === "play" && m.currentTime === 12.5), "B received A's play");
   assert(!aMsgs.some((m) => m.type === "play"), "A did NOT receive its own play (no echo)");
@@ -56,7 +56,7 @@ async function main() {
   // Disconnect A; B should see presence count=1
   bMsgs.length = 0;
   a.close();
-  await sleep(100);
+  await sleep(1500);
   assert(
     bMsgs.some((m) => m.type === "presence" && m.count === 1),
     "B saw presence count=1 after A disconnected",
