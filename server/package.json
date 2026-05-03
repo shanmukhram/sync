@@ -1,0 +1,16 @@
+{
+  "name": "sync-relay",
+  "version": "1.0.0",
+  "description": "WebSocket relay for the Sync watch-together extension",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.20.0"
+  }
+}
