@@ -90,4 +90,11 @@
   } else {
     document.addEventListener("DOMContentLoaded", start, { once: true });
   }
+
+  // Open the WebSocket to the relay. Reconnects on its own.
+  if (self.Sync) {
+    self.Sync.connect();
+  } else {
+    console.warn(TAG, "Sync namespace missing — check manifest script order");
+  }
 })();
