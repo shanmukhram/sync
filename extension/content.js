@@ -105,11 +105,70 @@
     document.addEventListener("DOMContentLoaded", start, { once: true });
   }
 
+  const C = self.SYNC_CONFIG;
+
+  function sendHeartbeat(force = false) {
+    const video = hookedVideo;
+    if (!video) return;
+    self.Sync?.broadcast({
+      type: "heartbeat",
+      currentTime: video.currentTime,
+      paused: video.paused,
+      ...(force ? { force: true } : {}),
+    });
+  }
+
+  function applyHeartbeat(msg) {
+    const video = hookedVideo;
+    if (!video) return;
+    if (typeof msg.currentTime !== "number") return;
+
+    const drift = Math.abs(video.currentTime - msg.currentTime);
+    const pauseMismatch = msg.paused !== video.paused;
+    const forced = !!msg.force;
+    const driftCorrect = drift > C.DRIFT_THRESHOLD_S;
+
+    if (!forced && !pauseMismatch && !driftCorrect) {
+      // Within tolerance — nothing to do.
+      return;
+    }
+
+    self.Sync.withRemoteApply(() => {
+      if (driftCorrect || forced) {
+        video.currentTime = msg.currentTime;
+      }
+      if (pauseMismatch) {
+        if (msg.paused) video.pause();
+        else video.play().catch((e) => log("heartbeat play() rejected", e?.message || e));
+      }
+    });
+
+    log("heartbeat correction", {
+      drift: drift.toFixed(2),
+      pauseMismatch,
+      forced,
+      from: msg.sender,
+    });
+
+    if (driftCorrect && !forced) self.Sync.flashDrift();
+  }
+
   // Apply incoming sync events to the local <video>.
   function applyRemote(msg) {
     const video = hookedVideo;
     if (!video) {
       log("ignoring remote", msg.type, "— no <video> hooked yet");
+      return;
+    }
+
+    if (msg.type === "heartbeat") {
+      applyHeartbeat(msg);
+      return;
+    }
+
+    if (msg.type === "request-state") {
+      // Partner clicked "Re-sync to partner" — send them a forced snapshot.
+      sendHeartbeat(true);
       return;
     }
 
@@ -133,12 +192,23 @@
           }
           break;
         default:
-          // heartbeat etc. — handled in Phase 5
           return;
       }
       log("applied remote", msg.type, { t: msg.currentTime?.toFixed?.(2), from: msg.sender });
     });
   }
+
+  // Periodic heartbeat — only sends while a <video> is hooked. Server discards
+  // it when no peer is in the room, so it's safe to send unconditionally.
+  setInterval(() => sendHeartbeat(false), C.HEARTBEAT_INTERVAL_MS);
+
+  // Popup → background → here: user clicked "Re-sync to partner".
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === "sync:resync-request") {
+      log("user requested re-sync");
+      self.Sync?.broadcast({ type: "request-state" });
+    }
+  });
 
   // Open the WebSocket to the relay. Reconnects on its own.
   if (self.Sync) {

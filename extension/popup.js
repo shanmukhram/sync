@@ -15,7 +15,8 @@ function render(status) {
   const known = STATUS_LABEL[status] ? status : "disconnected";
   root.className = `status status--${known}`;
   label.textContent = STATUS_LABEL[known];
-  button.disabled = known !== "synced";
+  // Re-sync is meaningful any time we have a live WS — even during a drift flash.
+  button.disabled = !(known === "synced" || known === "drift");
 }
 
 async function init() {
@@ -33,8 +34,7 @@ chrome.runtime.onMessage.addListener((msg) => {
 });
 
 button.addEventListener("click", () => {
-  // Phase 5 wires this to request partner state. No-op until then.
-  console.log("[sync:popup] re-sync clicked (Phase 5 will wire this)");
+  chrome.runtime.sendMessage({ type: "sync:resync-request" }).catch(() => {});
 });
 
 init();

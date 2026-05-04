@@ -14,6 +14,8 @@
 
   let ws = null;
   let status = STATUS.DISCONNECTED;
+  let baseStatus = STATUS.DISCONNECTED; // last non-drift status, restored after a drift flash
+  let driftClearTimer = null;
   let reconnectMs = C.RECONNECT_MIN_MS;
   let reconnectTimer = null;
   let connectedSince = 0;
@@ -36,6 +38,7 @@
   function setStatus(next) {
     if (status === next) return;
     status = next;
+    if (next !== STATUS.DRIFT) baseStatus = next;
     console.log(TAG, "status →", next);
     statusHandlers.forEach((h) => {
       try { h(next); } catch (e) { console.warn(TAG, "status handler threw", e); }
@@ -46,6 +49,15 @@
     } catch (_) {
       // Service worker may be asleep — popup will pull fresh on open anyway.
     }
+  }
+
+  function flashDrift() {
+    setStatus(STATUS.DRIFT);
+    if (driftClearTimer) clearTimeout(driftClearTimer);
+    driftClearTimer = setTimeout(() => {
+      driftClearTimer = null;
+      setStatus(baseStatus);
+    }, 2000);
   }
 
   function send(obj) {
@@ -145,8 +157,9 @@
 
   // Wraps a sync action so that any video events it triggers don't get re-broadcast.
   // The flag is held for `windowMs` to cover async events (seeked, playing) that
-  // fire after the synchronous action returns.
-  function withRemoteApply(fn, windowMs = 250) {
+  // fire after the synchronous action returns. 500ms is generous enough to cover
+  // a buffer-stalled `seeked` from a drift-correction seek.
+  function withRemoteApply(fn, windowMs = 500) {
     isApplyingRemote = true;
     try { fn(); }
     finally {
@@ -165,7 +178,7 @@
   self.Sync = {
     connect, send, broadcast,
     onMessage, onStatus, getStatus,
-    withRemoteApply,
+    withRemoteApply, flashDrift,
     get isApplyingRemote() { return isApplyingRemote; },
     get senderId() { return senderId; },
     STATUS,
