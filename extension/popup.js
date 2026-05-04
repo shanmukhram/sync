@@ -9,14 +9,17 @@ const STATUS_LABEL = {
 
 const root = document.getElementById("status");
 const label = root.querySelector(".label");
-const button = document.getElementById("resync");
+const resyncBtn = document.getElementById("resync");
+const shareBtn = document.getElementById("share-url");
 
 function render(status) {
   const known = STATUS_LABEL[status] ? status : "disconnected";
   root.className = `status status--${known}`;
   label.textContent = STATUS_LABEL[known];
-  // Re-sync is meaningful any time we have a live WS — even during a drift flash.
-  button.disabled = !(known === "synced" || known === "drift");
+  // Both buttons need a live WS to do anything useful.
+  const live = known === "synced" || known === "drift";
+  resyncBtn.disabled = !live;
+  shareBtn.disabled = !live;
 }
 
 async function init() {
@@ -33,8 +36,14 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === "sync:status:update") render(msg.status);
 });
 
-button.addEventListener("click", () => {
+resyncBtn.addEventListener("click", () => {
   chrome.runtime.sendMessage({ type: "sync:resync-request" }).catch(() => {});
+});
+
+shareBtn.addEventListener("click", () => {
+  chrome.runtime.sendMessage({ type: "sync:share-url" }).catch(() => {});
+  // Close the popup so the user gets back to the movie.
+  window.close();
 });
 
 init();

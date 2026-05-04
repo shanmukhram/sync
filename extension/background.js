@@ -29,9 +29,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true; // keep message channel open for async response
   }
 
-  // Popup → all aha tabs: forward the resync click so the content script
-  // can broadcast a request-state to the partner.
-  if (msg?.type === "sync:resync-request") {
+  // Popup → aha tabs: forward UI-triggered actions so a content script
+  // can act on the live page (broadcast over WS, read location.href, etc.).
+  if (msg?.type === "sync:resync-request" || msg?.type === "sync:share-url") {
     chrome.tabs.query({ url: "https://*.aha.video/*" }, (tabs) => {
       tabs.forEach((t) => {
         chrome.tabs.sendMessage(t.id, msg).catch(() => {});

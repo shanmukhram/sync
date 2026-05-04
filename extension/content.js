@@ -172,6 +172,13 @@
       return;
     }
 
+    if (msg.type === "share-url") {
+      if (msg.url && msg.url !== location.href) {
+        self.SyncUI?.showInviteToast({ url: msg.url, from: msg.sender });
+      }
+      return;
+    }
+
     self.Sync.withRemoteApply(() => {
       switch (msg.type) {
         case "play":
@@ -202,11 +209,14 @@
   // it when no peer is in the room, so it's safe to send unconditionally.
   setInterval(() => sendHeartbeat(false), C.HEARTBEAT_INTERVAL_MS);
 
-  // Popup → background → here: user clicked "Re-sync to partner".
+  // Popup → background → here: UI-triggered actions on the live page.
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg?.type === "sync:resync-request") {
       log("user requested re-sync");
       self.Sync?.broadcast({ type: "request-state" });
+    } else if (msg?.type === "sync:share-url") {
+      log("user shared current URL with partner");
+      self.Sync?.broadcast({ type: "share-url", url: location.href });
     }
   });
 

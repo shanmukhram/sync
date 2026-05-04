@@ -11,7 +11,7 @@
   "content_scripts": [
     {
       "matches": ["https://*.aha.video/*"],
-      "js": ["lib/config.js", "lib/sync.js", "content.js"],
+      "js": ["lib/config.js", "lib/sync.js", "lib/ui.js", "content.js"],
       "run_at": "document_idle",
       "all_frames": false
     }
