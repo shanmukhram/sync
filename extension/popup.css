@@ -1,45 +1,129 @@
-/* Popup styles — Phase 6 polish pass will replace this. */
+:root {
+  --bg: #0f0a1f;
+  --bg-2: #1c1233;
+  --fg: #f4f1ff;
+  --muted: #a496c8;
+  --border: #2a1f4a;
+  --accent: #c084fc;
+  --accent-hover: #d8b4fe;
+
+  --dot-disconnected: #ef4444;
+  --dot-waiting:      #fbbf24;
+  --dot-synced:       #34d399;
+  --dot-drift:        #f97316;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
 
 body {
-  margin: 0;
-  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  width: 240px;
+  width: 260px;
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(192,132,252,0.18) 0%, transparent 60%),
+    radial-gradient(120% 80% at 0% 100%, rgba(96,165,250,0.12) 0%, transparent 60%),
+    var(--bg);
 }
 
 main {
-  padding: 16px;
+  padding: 18px 18px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  letter-spacing: 0.02em;
+}
+
+.brand-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--muted);
 }
 
 .status {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: border-color 180ms ease;
 }
 
 .status .dot {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: #999;
+  background: #555;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 0 currentColor;
+  transition: background 180ms ease, box-shadow 220ms ease;
 }
 
-.status--disconnected .dot { background: #e53935; }
-.status--waiting      .dot { background: #fbc02d; }
-.status--synced       .dot { background: #43a047; }
-.status--drift        .dot { background: #fb8c00; }
+.status .label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.status--disconnected .dot { background: var(--dot-disconnected); color: var(--dot-disconnected); box-shadow: 0 0 8px 0 currentColor; }
+.status--waiting      .dot { background: var(--dot-waiting);      color: var(--dot-waiting);      box-shadow: 0 0 8px 0 currentColor; }
+.status--synced       .dot { background: var(--dot-synced);       color: var(--dot-synced);       box-shadow: 0 0 10px 1px currentColor; }
+.status--drift        .dot { background: var(--dot-drift);        color: var(--dot-drift);        box-shadow: 0 0 10px 1px currentColor; animation: pulse 0.8s ease-in-out infinite alternate; }
+
+@keyframes pulse {
+  from { box-shadow: 0 0 6px 0 currentColor; }
+  to   { box-shadow: 0 0 14px 3px currentColor; }
+}
 
 button {
-  padding: 8px 12px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  background: #fff;
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(192,132,252,0.18), rgba(192,132,252,0.06));
+  color: var(--fg);
+  font: inherit;
+  font-weight: 500;
   cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease, transform 80ms ease;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, rgba(192,132,252,0.28), rgba(192,132,252,0.10));
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
+}
+
+.footer {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  letter-spacing: 0.02em;
 }
