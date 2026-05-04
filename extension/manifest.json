@@ -1,16 +1,22 @@
 {
   "manifest_version": 3,
-  "name": "Sync — Watch Together on aha",
-  "version": "0.1.0",
-  "description": "Two-person watch-together for aha.video. Syncs play, pause, and seek across two browsers.",
+  "name": "Sync — Watch Together",
+  "version": "0.2.0",
+  "description": "Two-person watch-together for aha and Prime Video. Syncs play, pause, and seek across two browsers, plus an in-page chat.",
   "permissions": ["activeTab", "storage"],
-  "host_permissions": ["https://*.aha.video/*"],
+  "host_permissions": [
+    "https://*.aha.video/*",
+    "https://*.primevideo.com/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
   "content_scripts": [
     {
-      "matches": ["https://*.aha.video/*"],
+      "matches": [
+        "https://*.aha.video/*",
+        "https://*.primevideo.com/*"
+      ],
       "js": ["lib/config.js", "lib/sync.js", "lib/ui.js", "content.js"],
       "run_at": "document_idle",
       "all_frames": false
