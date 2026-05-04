@@ -1,6 +1,5 @@
 // Sync — owns the WebSocket connection to the relay, tracks presence,
-// reports connection status. Phase 3 only handles connect/reconnect and
-// presence; play/pause/seek broadcast lands in Phase 4.
+// reports connection status, and broadcasts/receives sync events.
 
 (() => {
   const C = self.SYNC_CONFIG;
@@ -18,8 +17,21 @@
   let reconnectMs = C.RECONNECT_MIN_MS;
   let reconnectTimer = null;
   let connectedSince = 0;
+  let senderId = null;
+  let isApplyingRemote = false;
   const messageHandlers = new Set();
   const statusHandlers = new Set();
+
+  // Load (or generate) a stable per-install sender id.
+  chrome.storage.local.get("syncSenderId", (result) => {
+    if (result?.syncSenderId) {
+      senderId = result.syncSenderId;
+    } else {
+      senderId = "user-" + crypto.randomUUID().slice(0, 4);
+      chrome.storage.local.set({ syncSenderId: senderId });
+    }
+    console.log(TAG, "sender", senderId);
+  });
 
   function setStatus(next) {
     if (status === next) return;
@@ -50,6 +62,19 @@
     if (msg.type === "presence") {
       setStatus(msg.count >= 2 ? STATUS.SYNCED : STATUS.WAITING);
       return;
+    }
+
+    // Defensive: ignore our own messages (the relay shouldn't echo, but check).
+    if (msg.sender && senderId && msg.sender === senderId) return;
+
+    // Drop stale events (PRD §9 ping-pong defense). Heartbeats are exempt
+    // because they're slower-moving and useful even if a bit late.
+    if (msg.ts && msg.type !== "heartbeat") {
+      const age = Date.now() - msg.ts;
+      if (age > C.STALE_EVENT_MS) {
+        console.log(TAG, `drop stale ${msg.type} (age=${age}ms)`);
+        return;
+      }
     }
 
     messageHandlers.forEach((h) => {
@@ -118,5 +143,31 @@
     return () => statusHandlers.delete(handler);
   }
 
-  self.Sync = { connect, send, onMessage, onStatus, getStatus, STATUS };
+  // Wraps a sync action so that any video events it triggers don't get re-broadcast.
+  // The flag is held for `windowMs` to cover async events (seeked, playing) that
+  // fire after the synchronous action returns.
+  function withRemoteApply(fn, windowMs = 250) {
+    isApplyingRemote = true;
+    try { fn(); }
+    finally {
+      setTimeout(() => { isApplyingRemote = false; }, windowMs);
+    }
+  }
+
+  function broadcast(payload) {
+    if (!senderId) {
+      console.warn(TAG, "broadcast before sender loaded — dropping", payload?.type);
+      return false;
+    }
+    return send({ ...payload, sender: senderId, ts: Date.now() });
+  }
+
+  self.Sync = {
+    connect, send, broadcast,
+    onMessage, onStatus, getStatus,
+    withRemoteApply,
+    get isApplyingRemote() { return isApplyingRemote; },
+    get senderId() { return senderId; },
+    STATUS,
+  };
 })();

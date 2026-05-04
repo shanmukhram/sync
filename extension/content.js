@@ -1,10 +1,12 @@
-// Content script — runs on every aha.video page.
-// Phase 2 scope: find the <video> element via MutationObserver, log all
-// playback events. Re-hook on player remount (SPA navigation).
+// Content script — runs on every aha.video page. Hooks the <video> element,
+// broadcasts local playback events, applies remote ones with echo suppression.
 
 (() => {
   const TAG = "[sync]";
+  // Events we observe locally for logging + broadcasting decisions.
   const EVENTS = ["play", "pause", "seeking", "seeked", "playing", "waiting", "ended", "timeupdate"];
+  // Subset that triggers a broadcast to the partner.
+  const BROADCAST_EVENTS = new Set(["play", "pause", "seeked"]);
 
   let hookedVideo = null;
   let detach = null;
@@ -26,6 +28,18 @@
         lastTimeupdateLogTs = now;
       }
       log(event.type, { t: video.currentTime.toFixed(2), paused: video.paused });
+
+      // Don't re-broadcast events that we caused by applying a remote event.
+      if (self.Sync?.isApplyingRemote) return;
+
+      if (BROADCAST_EVENTS.has(event.type)) {
+        const type = event.type === "seeked" ? "seek" : event.type;
+        self.Sync?.broadcast({
+          type,
+          currentTime: video.currentTime,
+          paused: video.paused,
+        });
+      }
     };
 
     EVENTS.forEach((e) => video.addEventListener(e, handler));
@@ -91,8 +105,44 @@
     document.addEventListener("DOMContentLoaded", start, { once: true });
   }
 
+  // Apply incoming sync events to the local <video>.
+  function applyRemote(msg) {
+    const video = hookedVideo;
+    if (!video) {
+      log("ignoring remote", msg.type, "— no <video> hooked yet");
+      return;
+    }
+
+    self.Sync.withRemoteApply(() => {
+      switch (msg.type) {
+        case "play":
+          if (typeof msg.currentTime === "number" && Math.abs(video.currentTime - msg.currentTime) > 0.5) {
+            video.currentTime = msg.currentTime;
+          }
+          video.play().catch((e) => log("remote play() rejected", e?.message || e));
+          break;
+        case "pause":
+          if (typeof msg.currentTime === "number" && Math.abs(video.currentTime - msg.currentTime) > 0.5) {
+            video.currentTime = msg.currentTime;
+          }
+          video.pause();
+          break;
+        case "seek":
+          if (typeof msg.currentTime === "number") {
+            video.currentTime = msg.currentTime;
+          }
+          break;
+        default:
+          // heartbeat etc. — handled in Phase 5
+          return;
+      }
+      log("applied remote", msg.type, { t: msg.currentTime?.toFixed?.(2), from: msg.sender });
+    });
+  }
+
   // Open the WebSocket to the relay. Reconnects on its own.
   if (self.Sync) {
+    self.Sync.onMessage(applyRemote);
     self.Sync.connect();
   } else {
     console.warn(TAG, "Sync namespace missing — check manifest script order");
