@@ -79,9 +79,11 @@
     // Defensive: ignore our own messages (the relay shouldn't echo, but check).
     if (msg.sender && senderId && msg.sender === senderId) return;
 
-    // Drop stale events (PRD §9 ping-pong defense). Heartbeats are exempt
-    // because they're slower-moving and useful even if a bit late.
-    if (msg.ts && msg.type !== "heartbeat") {
+    // Drop stale events (PRD §9 ping-pong defense) — only for the playback
+    // events where ordering actually matters. Chat / share-url / heartbeat /
+    // request-state are useful even if a bit late.
+    const STALE_CHECK = new Set(["play", "pause", "seek"]);
+    if (msg.ts && STALE_CHECK.has(msg.type)) {
       const age = Date.now() - msg.ts;
       if (age > C.STALE_EVENT_MS) {
         console.log(TAG, `drop stale ${msg.type} (age=${age}ms)`);

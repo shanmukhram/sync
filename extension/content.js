@@ -179,6 +179,18 @@
       return;
     }
 
+    if (msg.type === "chat") {
+      if (typeof msg.text === "string" && msg.text.length) {
+        self.SyncUI?.appendChatMessage({
+          text: msg.text,
+          sender: msg.sender,
+          ts: msg.ts,
+          isLocal: false,
+        });
+      }
+      return;
+    }
+
     self.Sync.withRemoteApply(() => {
       switch (msg.type) {
         case "play":
@@ -218,6 +230,12 @@
       log("user shared current URL with partner");
       self.Sync?.broadcast({ type: "share-url", url: location.href });
     }
+  });
+
+  // Local chat submit → broadcast + optimistic render.
+  self.SyncUI?.onChatSubmit((text) => {
+    self.Sync?.broadcast({ type: "chat", text });
+    self.SyncUI?.appendChatMessage({ text, isLocal: true, ts: Date.now() });
   });
 
   // Open the WebSocket to the relay. Reconnects on its own.
